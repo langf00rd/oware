@@ -70,6 +70,16 @@ cd app && npm install && npx expo start
 
 In development the app connects to the game server on the same computer that runs Expo, port 8080. Friend play is controlled by `FRIEND_PLAY` in `app/src/config.ts`. For a release build, deploy `server/` (Fly.io, Render, Railway, a VPS: anything with Node and WebSockets) and build the app with `EXPO_PUBLIC_SERVER_URL=wss://your-server.example.com`. Live friend games are kept in memory, so a server restart ends games in progress; players and results are in the database.
 
+## Hosting the server (Render)
+
+1. On [render.com](https://render.com): **New → Blueprint**, pick this GitHub repo. It reads `render.yaml`.
+2. When asked for `DATABASE_URL`, paste the same value as in `server/.env`.
+3. Deploy. Opening `https://oware-server-xxxx.onrender.com` in a browser should say `oware server ok`.
+4. Build the app against it: `EXPO_PUBLIC_SERVER_URL=wss://oware-server-xxxx.onrender.com` (note `wss://`), then rebuild the APK.
+5. GitHub → this repo → Settings → Secrets and variables → Actions → add `DATABASE_URL`, so the keep-alive job runs.
+
+Every push to `main` redeploys. A redeploy ends friend games in progress (they live in memory); players, ratings and results are safe in the database.
+
 ## Rules as implemented (Anenam)
 
 - Lift all the seeds from one of your houses and drop them one by one, counter-clockwise. The starting house isn't skipped.
