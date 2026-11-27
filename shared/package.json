@@ -1,0 +1,9 @@
+{
+  "name": "oware-shared",
+  "private": true,
+  "type": "module",
+  "description": "Oware rules and computer opponent, used by both the app and the server.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

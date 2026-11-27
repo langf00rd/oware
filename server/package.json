@@ -1,0 +1,15 @@
+{
+  "name": "oware-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.js",
+    "migrate": "node --env-file-if-exists=.env migrate.js",
+    "keepalive": "node --env-file-if-exists=.env keepalive.js",
+    "test": "node --test ../shared/*.test.js *.test.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "ws": "^8.18.0"
+  }
+}
