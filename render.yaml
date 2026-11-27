@@ -1,0 +1,17 @@
+# One-click hosting for the game server on Render (render.com → New → Blueprint → this repo).
+# You'll be asked for DATABASE_URL once; everything else is set here.
+services:
+  - type: web
+    name: oware-server
+    runtime: node
+    plan: starter # the free plan sleeps when idle, which drops live games
+    region: frankfurt # closest Render region to the database (Supabase eu-west-1) and to Ghana
+    buildCommand: npm ci --prefix server --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /
+    autoDeploy: true # redeploys on every push to main
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false # entered in the Render dashboard, never committed

@@ -1,4 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
+import { createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { newGame, legalMoves, applyMove } from '../shared/oware.js';
 import { isPlace } from '../shared/places.js';
@@ -301,7 +302,14 @@ const handlers = {
   },
 };
 
-const wss = new WebSocketServer({ port: PORT });
+// Plain web requests get a short "ok" (hosting providers check this to know the server is alive);
+// the app's WebSocket connections are upgraded on the same port.
+const http = createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'text/plain' });
+  res.end('oware server ok');
+});
+const wss = new WebSocketServer({ server: http });
+http.listen(PORT);
 
 wss.on('connection', (ws) => {
   ws.alive = true;
