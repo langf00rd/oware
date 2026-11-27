@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { request, ServerError } from '../api';
 import { Avatar, newSeeds } from '../Avatar';
 import { REGIONS, REGION_NAMES } from '../places';
@@ -139,7 +139,7 @@ export function Onboarding({ onDone, onSignIn }: { onDone: (player: Player, toke
 /** One onboarding step: progress dots, an optional back arrow, a title and its fields. */
 function Page({ step, title, onBack, children }: { step: Step; title: string; onBack?: () => void; children: ReactNode }) {
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <View style={styles.top}>
         {onBack ? (
           <Pressable onPress={onBack} hitSlop={16} accessibilityLabel="Back">

@@ -6,7 +6,7 @@ import { colors, fonts } from '../theme';
 import type { Player } from '../types';
 import { Button, Sheet, styles as ui } from '../ui';
 
-export function Home({ me, busy, error, onPlayComputer, onCreate, onJoin, onWatch, onClearError, go }: {
+export function Home({ me, busy, error, onPlayComputer, onCreate, onJoin, onWatch, onClearError, muted, onToggleMute, go }: {
   me: Player;
   busy: boolean;
   error: string | null;
@@ -15,6 +15,8 @@ export function Home({ me, busy, error, onPlayComputer, onCreate, onJoin, onWatc
   onJoin: (code: string) => void;
   onWatch: (code: string) => void;
   onClearError: () => void;
+  muted: boolean;
+  onToggleMute: () => void;
   go: (page: 'leaderboard' | 'live' | 'settings') => void;
 }) {
   const [sheet, setSheet] = useState<'new' | 'code' | null>(null);
@@ -30,10 +32,19 @@ export function Home({ me, busy, error, onPlayComputer, onCreate, onJoin, onWatc
           <Avatar seed={me.avatar} gender={me.gender} size={40} />
           <View>
             <Text style={styles.meName}>{me.name}</Text>
-            <Text style={styles.meRating}>{me.rating} · {me.city}</Text>
+            <Text style={styles.meRating}>Rating {me.rating} · {me.rank ? `Rank #${me.rank}` : 'Unranked'}</Text>
           </View>
         </View>
         <View style={styles.icons}>
+          <Pressable
+            onPress={onToggleMute}
+            hitSlop={10}
+            accessibilityRole="switch"
+            accessibilityLabel="Sounds"
+            accessibilityState={{ checked: !muted }}
+          >
+            <Text style={styles.icon}>{muted ? '🔇' : '🔊'}</Text>
+          </Pressable>
           <Pressable onPress={() => go('leaderboard')} hitSlop={10} accessibilityLabel="Leaderboard">
             <Text style={styles.icon}>🏆</Text>
           </Pressable>

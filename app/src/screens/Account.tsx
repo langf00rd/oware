@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { request } from '../api';
 import { colors, fonts } from '../theme';
 import type { Credentials, Player } from '../types';
@@ -111,7 +111,7 @@ export function SecureAccount({ me, token, onDone }: {
 
 function Form({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{title}</Text>
         <View style={styles.form}>{children}</View>

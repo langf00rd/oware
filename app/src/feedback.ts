@@ -37,9 +37,12 @@ export function preloadFeedback(): Promise<void> {
   const all = [...drops, bank.pickup, bank.capture];
 
   // Rewind each sound the moment it finishes, so the next play() starts with no seek.
+  // Pause first: on Android a finished player is still set to play, so rewinding alone replays it forever.
   for (const player of all) {
     player.addListener('playbackStatusUpdate', (status) => {
-      if (status.didJustFinish) player.seekTo(0).catch(() => {});
+      if (!status.didJustFinish) return;
+      player.pause();
+      player.seekTo(0).catch(() => {});
     });
   }
 
@@ -62,7 +65,15 @@ export function preloadFeedback(): Promise<void> {
   return ready;
 }
 
+let muted = false;
+
+/** Silences every sound (vibration stays on). */
+export function setMuted(value: boolean) {
+  muted = value;
+}
+
 function play(player: AudioPlayer | undefined) {
+  if (muted) return;
   try {
     player?.play();
   } catch {

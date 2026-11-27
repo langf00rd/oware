@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold, useFonts } from '@expo-google-fonts/fredoka';
 import { AuthFailed, request } from './src/api';
-import { preloadFeedback } from './src/feedback';
+import { preloadFeedback, setMuted } from './src/feedback';
 import { Game } from './src/screens/Game';
 import { Home } from './src/screens/Home';
 import { Leaderboard } from './src/screens/Leaderboard';
@@ -26,6 +26,7 @@ export default function App() {
   const [fontsLoaded] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold });
   const [me, setMe, meReady] = useStored<Me | null>('me', null);
   const [difficulty, setDifficulty, settingsReady] = useStored<Difficulty>('difficulty', 'medium');
+  const [muted, saveMuted, mutedReady] = useStored('muted', false);
   const [page, setPage] = useState<Page>('home');
   const [signingIn, setSigningIn] = useState(false); // signed out: onboarding or sign-in
 
@@ -33,6 +34,8 @@ export default function App() {
   const online = useGame(me && { token: me.token }, forget);
   const solo = useSoloGame(me?.player ?? null, difficulty);
   const inGame = Boolean(online.room || solo.room);
+
+  useEffect(() => setMuted(muted), [muted]);
 
   useEffect(() => {
     preloadFeedback(); // load and warm up sounds while the player is still on the home screen
@@ -48,7 +51,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.token, inGame, page]);
 
-  if (!fontsLoaded || !meReady || !settingsReady) return null;
+  if (!fontsLoaded || !meReady || !settingsReady || !mutedReady) return null;
 
   const game = solo.room ? solo : online;
   const { room } = game;
@@ -103,6 +106,8 @@ export default function App() {
         onJoin={online.join}
         onWatch={online.watch}
         onClearError={online.clearError}
+        muted={muted}
+        onToggleMute={() => saveMuted(!muted)}
         go={setPage}
       />
     );
@@ -112,8 +117,10 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={ui.screen}>
         <StatusBar style="dark" />
-        {online.status === 'reconnecting' && <Text style={[ui.caption, { paddingVertical: 4 }]}>Reconnecting…</Text>}
-        {screen}
+        <View style={ui.column}>
+          {online.status === 'reconnecting' && <Text style={[ui.caption, { paddingVertical: 4 }]}>Reconnecting…</Text>}
+          {screen}
+        </View>
       </SafeAreaView>
     </SafeAreaProvider>
   );

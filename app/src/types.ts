@@ -22,7 +22,7 @@ export type ProfileInput = { name: string; gender: Gender; region: string; city:
 
 /** A player as everyone else sees them. */
 export type PlayerCard = ProfileInput & { id: string; rating: number };
-export type Player = PlayerCard & { wins: number; losses: number; draws: number; email: string | null; hasAccount: boolean };
+export type Player = PlayerCard & { wins: number; losses: number; draws: number; email: string | null; hasAccount: boolean; rank: number | null };
 
 /** Email + password, for signing up or in. */
 export type Credentials = { email: string; password: string };

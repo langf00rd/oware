@@ -166,11 +166,18 @@ export function useSowing(
   return { pits: frame.pits, stores: frame.stores, hand, handCount, flyer, flyerCount, mover };
 }
 
-/** Only replay a move made from exactly the board on screen (not after a reconnect gap). */
+/**
+ * Only replay a move made from exactly the board on screen (not after a reconnect gap),
+ * and never a repeat of the board already shown (the server re-sends it when someone
+ * starts watching or a player drops and comes back).
+ */
 function replayable(before: GameState, after: GameState) {
   const move = after.lastMove;
   const lift = move?.steps[0];
   return Boolean(
-    move && lift?.t === 'lift' && before !== after && before.turn === move.player && before.pits[move.pit] === lift.n,
+    move && lift?.t === 'lift' && !sameBoard(before, after) && before.turn === move.player && before.pits[move.pit] === lift.n,
   );
 }
+
+const sameBoard = (a: GameState, b: GameState) =>
+  a.turn === b.turn && a.stores.every((n, i) => n === b.stores[i]) && a.pits.every((n, i) => n === b.pits[i]);

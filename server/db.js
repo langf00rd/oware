@@ -15,7 +15,12 @@ export const pool = new pg.Pool({
 const hash = (token) => createHash('sha256').update(token).digest('hex');
 const PUBLIC_FIELDS = 'id, name, gender, region, city, avatar, rating, wins, losses, draws';
 // What a player sees about themselves (other players never get the email).
-const OWN_FIELDS = `${PUBLIC_FIELDS}, email, email is not null as "hasAccount"`;
+// Rank is your national leaderboard position, null until you've played enough rated games to be listed.
+const RANK = `case when players.wins + players.losses + players.draws >= ${MIN_GAMES}
+  then 1 + (select count(*)::int from players p
+            where p.wins + p.losses + p.draws >= ${MIN_GAMES} and p.rating > players.rating)
+  end as rank`;
+const OWN_FIELDS = `${PUBLIC_FIELDS}, email, email is not null as "hasAccount", ${RANK}`;
 
 /** Signs a phone in: a new random token, stored only as a hash. */
 async function newSession(client, playerId) {

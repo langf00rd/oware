@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts } from './theme';
 
 export function Button({ label, onPress, disabled, variant = 'solid' }: {
@@ -29,7 +29,7 @@ export function Sheet({ visible, title, onClose, children }: {
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={styles.sheet}>
           <Text style={styles.sheetTitle}>{title}</Text>
@@ -147,6 +147,8 @@ export function Header({ title, onBack, right }: { title: string; onBack: () => 
 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  /** Keeps screens phone-width and centred on tablets; phones fill it edge to edge. */
+  column: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28, padding: 32 },
   stack: { width: 240, gap: 12 },
   title: { fontSize: 64, color: colors.ink, fontFamily: fonts.bold },
