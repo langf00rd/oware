@@ -17,7 +17,7 @@ const loginFailures = new Map();
 
 /**
  * code -> {
- *   state, starter, isPublic, startedAt, recorded, ratings,
+ *   state, moves, starter, isPublic, startedAt, recorded, ratings,  // moves: houses played this match
  *   seats: [{ token, ws, player, left }, ...],  // player = public profile from the database
  *   spectators: Set<ws>, idleSince
  * }
@@ -94,6 +94,7 @@ async function record(room, code) {
       winner: state.result.winner,
       reason: state.result.reason,
       startedAt: room.startedAt,
+      moves: room.moves,
     });
     a.rating += room.ratings[0];
     b.rating += room.ratings[1];
@@ -125,6 +126,11 @@ const CLASH = {
   email: 'An account with that email already exists. Sign in instead.',
   already: 'This account already has an email.',
 };
+
+/** The player behind this connection: already signed in on it, or by the token in the message. */
+async function signedIn(ws, { token }) {
+  return ws.player ?? (typeof token === 'string' ? await db.findPlayer(token) : null);
+}
 
 const handlers = {
   // --- accounts --------------------------------------------------------------
@@ -169,7 +175,7 @@ const handlers = {
 
   /** For players created before accounts existed: add an email + password. */
   async 'set-account'(ws, msg) {
-    const player = ws.player ?? (typeof msg.token === 'string' ? await db.findPlayer(msg.token) : null);
+    const player = await signedIn(ws, msg);
     if (!player) return fail(ws, 'Sign in first.');
     const account = cleanAccount(msg);
     if (account.error) return fail(ws, account.error, account.field);
@@ -206,12 +212,29 @@ const handlers = {
     send(ws, { t: 'regions', regions: await db.topRegions() });
   },
 
+  // --- replays (only games you played in) --------------------------------------
+  async 'my-games'(ws, msg) {
+    const player = await signedIn(ws, msg);
+    if (!player) return fail(ws, 'Sign in first.');
+    send(ws, { t: 'my-games', games: await db.myGames(player.id) });
+  },
+
+  async replay(ws, msg) {
+    const player = await signedIn(ws, msg);
+    if (!player) return fail(ws, 'Sign in first.');
+    const id = String(msg.id ?? '');
+    const game = /^\d{1,18}$/.test(id) ? await db.gameReplay(id, player.id) : null;
+    if (!game?.moves) return fail(ws, "That game can't be replayed.");
+    send(ws, { t: 'replay', game });
+  },
+
   // --- games -----------------------------------------------------------------
   create(ws, { isPublic }) {
     if (!ws.player) return fail(ws, 'Set up your profile first.');
     const code = makeCode();
     rooms.set(code, {
       state: newGame(),
+      moves: [],
       starter: 0,
       isPublic: Boolean(isPublic),
       startedAt: new Date(),
@@ -265,6 +288,7 @@ const handlers = {
     } catch {
       return fail(ws, 'That move is not allowed.');
     }
+    room.moves.push(pit);
     broadcast(room, ws.code);
     if (room.state.result) record(room, ws.code);
   },
@@ -274,6 +298,7 @@ const handlers = {
     if (!room?.state.result || ws.seat === null) return;
     room.starter = 1 - room.starter; // take turns going first
     room.state = { ...newGame(), turn: room.starter };
+    room.moves = [];
     room.startedAt = new Date();
     room.recorded = false;
     room.ratings = null;

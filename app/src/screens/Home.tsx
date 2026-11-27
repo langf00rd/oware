@@ -17,7 +17,7 @@ export function Home({ me, busy, error, onPlayComputer, onCreate, onJoin, onWatc
   onClearError: () => void;
   muted: boolean;
   onToggleMute: () => void;
-  go: (page: 'leaderboard' | 'live' | 'settings') => void;
+  go: (page: 'leaderboard' | 'live' | 'settings' | 'history') => void;
 }) {
   const [sheet, setSheet] = useState<'new' | 'code' | null>(null);
   const open = (which: 'new' | 'code') => {
@@ -61,6 +61,7 @@ export function Home({ me, busy, error, onPlayComputer, onCreate, onJoin, onWatc
           {FRIEND_PLAY && <Button label="Play a friend" variant="outline" onPress={() => open('new')} disabled={busy} />}
           {FRIEND_PLAY && <Button label="Watch live games" variant="ghost" onPress={() => go('live')} disabled={busy} />}
           {FRIEND_PLAY && <Button label="Have a code?" variant="ghost" onPress={() => open('code')} disabled={busy} />}
+          {FRIEND_PLAY && <Button label="Past games" variant="ghost" onPress={() => go('history')} disabled={busy} />}
         </View>
         {error && !sheet && <Text style={ui.error}>{error}</Text>}
       </View>

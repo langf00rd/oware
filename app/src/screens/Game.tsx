@@ -28,6 +28,7 @@ export function Game({ room, onMove, onRematch, onLeave }: {
   const turn = mover ?? game.turn;
   const live = !leaving && (!game.result || !settled);
   const match = useMatchNumber(game);
+  useTurnChime(mover, !watching && live && game.turn === view, view);
 
   const leave = () => setLeaving(true);
   const confirmLeave = () => {
@@ -72,6 +73,22 @@ export function Game({ room, onMove, onRematch, onLeave }: {
   );
 }
 
+/**
+ * Chimes once the other side's seeds have settled and it's your move: never for your own move,
+ * and not when a game opens on your move.
+ */
+function useTurnChime(mover: Seat | null, myTurn: boolean, view: Seat) {
+  const lastMover = useRef<Seat | null>(null);
+  useEffect(() => {
+    if (mover !== null) {
+      lastMover.current = mover; // a move is being sown; remember whose
+      return;
+    }
+    if (lastMover.current === 1 - view && myTurn) feedback.yourTurn();
+    lastMover.current = null;
+  }, [mover, myTurn, view]);
+}
+
 /** Counts matches: a fresh board (no moves yet) after one that had moves means a rematch started. */
 function useMatchNumber(game: Room['game']) {
   const matches = useRef(0);
@@ -89,7 +106,7 @@ function opponentNote(opponent: Opponent) {
 }
 
 /** A bright, gently breathing pill for whoever is to play; a quiet name otherwise. */
-function TurnLabel({ player, name, turnText, active, note }: {
+export function TurnLabel({ player, name, turnText, active, note }: {
   player: PlayerCard | null;
   name: string;
   turnText: string;

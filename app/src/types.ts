@@ -52,6 +52,19 @@ export type LiveGame = {
 
 export type RegionRow = { region: string; rating: number; players: number };
 
+/** A finished friend game, as one of its two players sees it. */
+export type PastGame = {
+  id: string;
+  seat: Seat; // which side you were on
+  players: [PlayerCard, PlayerCard];
+  scores: [number, number];
+  winner: Seat | null; // null: a draw
+  reason: NonNullable<GameState['result']>['reason'];
+  ratingChanges: [number, number];
+  endedAt: string;
+  replayable: boolean; // false for games played before replays existed
+};
+
 export type ServerMsg =
   | { t: 'welcome'; code: string; seat: Seat; token: string }
   | { t: 'watching'; code: string }
@@ -74,6 +87,8 @@ export type ServerMsg =
   | { t: 'games'; games: LiveGame[] }
   | { t: 'leaderboard'; players: Player[] }
   | { t: 'regions'; regions: RegionRow[] }
+  | { t: 'my-games'; games: PastGame[] }
+  | { t: 'replay'; game: PastGame & { moves: number[] } }
   | { t: 'error'; message: string; field?: string }
   | { t: 'gone'; message: string };
 
@@ -86,6 +101,8 @@ export type ClientMsg =
   | { t: 'games' }
   | { t: 'leaderboard'; region?: string; city?: string }
   | { t: 'regions' }
+  | { t: 'my-games'; token: string }
+  | { t: 'replay'; token: string; id: string }
   | { t: 'create'; isPublic: boolean }
   | { t: 'join'; code: string }
   | { t: 'watch'; code: string }

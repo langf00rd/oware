@@ -105,7 +105,7 @@ export async function signOut(token) {
  * Saves a finished game and moves both ratings, atomically.
  * Returns [change0, change1].
  */
-export async function recordGame({ code, isPublic, players, stores, winner, reason, startedAt }) {
+export async function recordGame({ code, isPublic, players, stores, winner, reason, startedAt, moves }) {
   const client = await pool.connect();
   try {
     await client.query('begin');
@@ -126,9 +126,9 @@ export async function recordGame({ code, isPublic, players, stores, winner, reas
     }
     await client.query(
       `insert into games (code, is_public, player0, player1, score0, score1, winner, reason,
-                          rating_change0, rating_change1, started_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [code, isPublic, players[0], players[1], stores[0], stores[1], winner, reason, changes[0], changes[1], startedAt],
+                          rating_change0, rating_change1, started_at, moves)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [code, isPublic, players[0], players[1], stores[0], stores[1], winner, reason, changes[0], changes[1], startedAt, moves],
     );
     await client.query('commit');
     return changes;
@@ -138,6 +138,39 @@ export async function recordGame({ code, isPublic, players, stores, winner, reas
   } finally {
     client.release();
   }
+}
+
+// A finished game as one of its players sees it: both player cards (as they are now), the score,
+// and `seat`, which side the asker was on. Only games the asker played in are ever returned.
+const GAME_FIELDS = `g.id::text as id, case when g.player0 = $1 then 0 else 1 end as seat,
+  json_build_array(json_build_object('id', a.id, 'name', a.name, 'gender', a.gender, 'region', a.region,
+                                     'city', a.city, 'avatar', a.avatar, 'rating', a.rating),
+                   json_build_object('id', b.id, 'name', b.name, 'gender', b.gender, 'region', b.region,
+                                     'city', b.city, 'avatar', b.avatar, 'rating', b.rating)) as players,
+  json_build_array(g.score0, g.score1) as scores, g.winner, g.reason,
+  json_build_array(g.rating_change0, g.rating_change1) as "ratingChanges",
+  g.ended_at as "endedAt", g.moves is not null as replayable`;
+const GAME_FROM = `from games g join players a on a.id = g.player0 join players b on b.id = g.player1`;
+
+/** A player's most recent finished friend games, newest first. */
+export async function myGames(playerId, limit = 50) {
+  const { rows } = await pool.query(
+    `select ${GAME_FIELDS} ${GAME_FROM}
+     where g.player0 = $1 or g.player1 = $1
+     order by g.ended_at desc limit $2`,
+    [playerId, limit],
+  );
+  return rows;
+}
+
+/** One game with its moves, or null if it doesn't exist or the player wasn't in it. */
+export async function gameReplay(gameId, playerId) {
+  const { rows } = await pool.query(
+    `select ${GAME_FIELDS}, g.moves ${GAME_FROM}
+     where g.id = $2 and (g.player0 = $1 or g.player1 = $1)`,
+    [playerId, gameId],
+  );
+  return rows[0] ?? null;
 }
 
 /** Top players nationally, in a region, or in a city (only players with enough rated games). */

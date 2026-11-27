@@ -11,15 +11,17 @@ import { Leaderboard } from './src/screens/Leaderboard';
 import { LiveGames } from './src/screens/LiveGames';
 import { Lobby } from './src/screens/Lobby';
 import { Onboarding } from './src/screens/Onboarding';
+import { PastGames } from './src/screens/PastGames';
+import { Replay } from './src/screens/Replay';
 import { SecureAccount, SignIn } from './src/screens/Account';
 import { Settings } from './src/screens/Settings';
 import { useStored } from './src/storage';
-import type { Player } from './src/types';
+import type { PastGame, Player } from './src/types';
 import { styles as ui } from './src/ui';
 import { useGame } from './src/useGame';
 import { useSoloGame, type Difficulty } from './src/useSoloGame';
 
-type Page = 'home' | 'leaderboard' | 'live' | 'settings';
+type Page = 'home' | 'leaderboard' | 'live' | 'settings' | 'history';
 type Me = { token: string; player: Player };
 
 export default function App() {
@@ -29,6 +31,7 @@ export default function App() {
   const [muted, saveMuted, mutedReady] = useStored('muted', false);
   const [page, setPage] = useState<Page>('home');
   const [signingIn, setSigningIn] = useState(false); // signed out: onboarding or sign-in
+  const [replaying, setReplaying] = useState<PastGame | null>(null);
 
   const forget = () => setMe(null); // the server no longer knows this player: onboard again
   const online = useGame(me && { token: me.token }, forget);
@@ -81,6 +84,10 @@ export default function App() {
     screen = <Lobby code={room.code} isPublic={room.isPublic} onCancel={game.leave} />;
   } else if (room) {
     screen = <Game room={room} onMove={game.move} onRematch={game.rematch} onLeave={game.leave} />;
+  } else if (replaying) {
+    screen = <Replay game={replaying} token={me.token} onBack={() => setReplaying(null)} />;
+  } else if (page === 'history') {
+    screen = <PastGames token={me.token} onOpen={setReplaying} onBack={() => setPage('home')} />;
   } else if (page === 'leaderboard') {
     screen = <Leaderboard me={me.player} onBack={() => setPage('home')} />;
   } else if (page === 'live') {

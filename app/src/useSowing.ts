@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 import type { Point } from './boardLayout';
 import type { GameState, Seat } from './types';
+import { applyMove } from './engine';
 import { feedback, preloadFeedback } from './feedback';
 
 type Frame = { pits: number[]; stores: number[] };
@@ -167,16 +168,18 @@ export function useSowing(
 }
 
 /**
- * Only replay a move made from exactly the board on screen (not after a reconnect gap),
- * and never a repeat of the board already shown (the server re-sends it when someone
- * starts watching or a player drops and comes back).
+ * Only animate a move that really leads from the board on screen to the new one: not after a
+ * reconnect gap, not a repeat of the board already shown (the server re-sends it when someone
+ * starts watching or a player drops and comes back), and not a step backwards in a replay.
  */
 function replayable(before: GameState, after: GameState) {
   const move = after.lastMove;
-  const lift = move?.steps[0];
-  return Boolean(
-    move && lift?.t === 'lift' && !sameBoard(before, after) && before.turn === move.player && before.pits[move.pit] === lift.n,
-  );
+  if (!move || sameBoard(before, after)) return false;
+  try {
+    return sameBoard(applyMove(before, move.pit), after);
+  } catch {
+    return false; // not a legal move from this board
+  }
 }
 
 const sameBoard = (a: GameState, b: GameState) =>

@@ -3,6 +3,8 @@ import * as Haptics from 'expo-haptics';
 
 // Real mancala pieces dropped into a wooden board ("Mancala sounds" by jaybatzner, CC BY 4.0),
 // cut by scripts/cut-sounds.py. Several drops so a long relay never sounds like a loop.
+// Each drop starts with 50 ms of silence: Android swallows the first few tens of milliseconds
+// of a sound it restarts, and a drop's click lives right at its start.
 const DROPS = [
   require('../assets/sounds/drop1.wav'),
   require('../assets/sounds/drop2.wav'),
@@ -15,11 +17,12 @@ const DROPS = [
 ];
 const PICKUP = require('../assets/sounds/pickup.wav');
 const CAPTURE = require('../assets/sounds/capture.wav');
+const TURN = require('../assets/sounds/turn.wav'); // a soft two-note chime, made by hand (E5 then B5)
 
 const LOAD_TIMEOUT_MS = 3000;
 const WARM_UP_MS = 300;
 
-type Bank = { drops: AudioPlayer[]; pickup: AudioPlayer; capture: AudioPlayer };
+type Bank = { drops: AudioPlayer[]; pickup: AudioPlayer; capture: AudioPlayer; turn: AudioPlayer };
 let bank: Bank | null = null;
 let ready: Promise<void> | null = null;
 
@@ -33,8 +36,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function preloadFeedback(): Promise<void> {
   if (ready) return ready;
   const drops = DROPS.map((source) => createAudioPlayer(source));
-  bank = { drops, pickup: createAudioPlayer(PICKUP), capture: createAudioPlayer(CAPTURE) };
-  const all = [...drops, bank.pickup, bank.capture];
+  bank = { drops, pickup: createAudioPlayer(PICKUP), capture: createAudioPlayer(CAPTURE), turn: createAudioPlayer(TURN) };
+  const all = [...drops, bank.pickup, bank.capture, bank.turn];
 
   // Rewind each sound the moment it finishes, so the next play() starts with no seek.
   // Pause first: on Android a finished player is still set to play, so rewinding alone replays it forever.
@@ -102,6 +105,8 @@ export const feedback = {
     buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
     play(bank?.capture);
   },
+  /** The other side has finished: your move. Sound only, so it never nags through the phone's motor. */
+  yourTurn: () => play(bank?.turn),
   tap: () => buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
   won: () => buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
   lost: () => buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
