@@ -17,6 +17,7 @@ import { boardGeometry, seedPile, type BoardGeometry, type Point, type Seed } fr
 import { colors, fonts } from './theme';
 import type { GameState, Seat } from './types';
 import { useSowing } from './useSowing';
+import { useTilt } from './useTilt';
 import { feedback } from './feedback';
 
 type Props = {
@@ -29,6 +30,8 @@ type Props = {
   /** Set to fold the board shut and fade it out; `onClosed` fires when that's done. */
   closing?: boolean;
   onClosed?: () => void;
+  /** Lean the board against the phone's tilt (a 3D effect the player can switch on). */
+  tilt?: boolean;
 };
 
 const SEED_SHADES = [
@@ -37,13 +40,15 @@ const SEED_SHADES = [
   ['#EFE6D8', '#AA9985', '#5E5144'], // warm grey
 ];
 
+// A leaning board's near edge comes toward you and grows; leave it room so it never covers the labels.
+const TILT_ROOM = 0.86;
+
 export function Board(props: Props) {
-  const [g, setGeometry] = useState<BoardGeometry | null>(null);
+  const [space, setSpace] = useState<{ width: number; height: number } | null>(null);
+  const room = props.tilt ? TILT_ROOM : 1;
+  const g = useMemo(() => space && boardGeometry(space.width * room, space.height * room), [space, room]);
   return (
-    <View
-      style={styles.fill}
-      onLayout={(e) => setGeometry(boardGeometry(e.nativeEvent.layout.width, e.nativeEvent.layout.height))}
-    >
+    <View style={styles.fill} onLayout={(e) => setSpace(e.nativeEvent.layout)}>
       {g && <BoardDrawing {...props} g={g} />}
     </View>
   );
@@ -51,14 +56,15 @@ export function Board(props: Props) {
 
 const PITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
-function BoardDrawing({ game, seat, legal, onMove, onMoverChange, closing = false, onClosed, g }: Props & { g: BoardGeometry }) {
+function BoardDrawing({ game, seat, legal, onMove, onMoverChange, closing = false, onClosed, tilt = false, g }: Props & { g: BoardGeometry }) {
   // Your houses go up the right column; the opponent's come down the left.
   const pitAt = (pit: number): Point => (Math.floor(pit / 6) === seat ? g.rightColumn : g.leftColumn)[pit % 6];
   const storeAt = (player: Seat): Point => (player === seat ? g.store.bottom : g.store.top);
 
   // What's on screen trails the real game while a move is being sown.
   const { open, opened, fade } = useOpening(closing, onClosed);
-  const { pits, stores, hand, handCount, flyer, flyerCount, mover } = useSowing(game, seat, pitAt, storeAt, opened);
+  const lean = useTilt(tilt && !closing);
+  const { pits, stores, hand, handCount, flyer, flyerCount, mover } = useSowing(game, seat, pitAt, storeAt, opened, closing);
   const playable = opened && mover === null ? legal : [];
   useEffect(() => onMoverChange?.(mover), [mover, onMoverChange]);
 
@@ -147,7 +153,14 @@ function BoardDrawing({ game, seat, legal, onMove, onMoverChange, closing = fals
   const slide = open.interpolate({ inputRange: [0, 1], outputRange: [half / 2, 0] });
 
   return (
-    <Animated.View style={{ width: g.width, height: g.height, opacity: fade, transform: [{ translateX: slide }] }}>
+    <Animated.View
+      style={{
+        width: g.width,
+        height: g.height,
+        opacity: fade,
+        transform: [{ perspective: 900 }, { translateX: slide }, { rotateX: lean.rotateX }, { rotateY: lean.rotateY }],
+      }}
+    >
       <Half side="left" width={half} height={g.height} radius={radius}>
         {surface}
       </Half>

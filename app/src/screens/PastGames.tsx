@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight, History } from 'lucide-react-native';
 import { request } from '../api';
 import { Avatar } from '../Avatar';
-import { colors, fonts } from '../theme';
+import { colors, fonts, size, space } from '../theme';
 import type { PastGame } from '../types';
 import { Header, styles as ui } from '../ui';
 
@@ -33,7 +34,15 @@ export function PastGames({ token, onOpen, onBack }: { token: string; onOpen: (g
           data={games}
           keyExtractor={(g) => g.id}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={[ui.caption, styles.message]}>Games you play against friends show up here.</Text>}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <View style={styles.emptyIcon}>
+                <History size={28} color={colors.muted} />
+              </View>
+              <Text style={styles.emptyTitle}>No games yet</Text>
+              <Text style={ui.caption}>Finish a game against a friend and you can watch it again here.</Text>
+            </View>
+          }
           renderItem={({ item }) => <Row game={item} onOpen={() => onOpen(item)} />}
         />
       )}
@@ -53,7 +62,7 @@ function Row({ game, onOpen }: { game: PastGame; onOpen: () => void }) {
       disabled={!replayable}
       accessibilityRole="button"
       accessibilityLabel={`${outcome} against ${them.name}, ${scores[seat]} to ${scores[1 - seat]}`}
-      style={({ pressed }) => [styles.row, pressed && ui.dim]}
+      style={({ pressed }) => [styles.card, pressed && ui.dim]}
     >
       <Avatar seed={them.avatar} gender={them.gender} size={40} />
       <View style={styles.who}>
@@ -65,12 +74,12 @@ function Row({ game, onOpen }: { game: PastGame; onOpen: () => void }) {
         </Text>
       </View>
       <View style={styles.result}>
-        <Text style={[styles.outcome, winner === seat && styles.won]}>
+        <Text style={[styles.outcome, winner === null ? null : winner === seat ? styles.won : styles.lost]}>
           {outcome} {scores[seat]}–{scores[1 - seat]}
         </Text>
-        <Text style={styles.sub}>{change > 0 ? `+${change}` : change}</Text>
+        <Text style={[styles.sub, change > 0 && styles.won, change < 0 && styles.lost]}>{change > 0 ? `+${change}` : change}</Text>
       </View>
-      {replayable && <Text style={styles.play}>▶</Text>}
+      {replayable && <ChevronRight size={20} color={colors.muted} />}
     </Pressable>
   );
 }
@@ -78,14 +87,32 @@ function Row({ game, onOpen }: { game: PastGame; onOpen: () => void }) {
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 24 },
-  message: { marginTop: 40, paddingHorizontal: 32 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 14 },
+  list: { paddingHorizontal: space.xl, paddingTop: space.s, paddingBottom: space.xxl, gap: space.m },
+  message: { marginTop: space.xxxl, paddingHorizontal: space.xxl },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    backgroundColor: colors.tint,
+    borderRadius: 20,
+    padding: space.l,
+  },
   who: { flex: 1 },
-  name: { fontSize: 17, color: colors.ink, fontFamily: fonts.semibold },
-  sub: { fontSize: 13, color: colors.muted, fontFamily: fonts.medium },
+  name: { fontSize: size.body, color: colors.ink, fontFamily: fonts.semibold },
+  sub: { fontSize: size.meta, color: colors.muted, fontFamily: fonts.medium },
   result: { alignItems: 'flex-end' },
-  outcome: { fontSize: 16, color: colors.ink, fontFamily: fonts.bold },
-  won: { color: colors.wood },
-  play: { fontSize: 14, color: colors.muted, width: 16, textAlign: 'center' },
+  outcome: { fontSize: size.body, color: colors.ink, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  won: { color: colors.success },
+  lost: { color: colors.danger },
+  empty: { alignItems: 'center', gap: space.s, marginTop: space.xxxl * 2, paddingHorizontal: space.xxl },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.tint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.s,
+  },
+  emptyTitle: { fontSize: size.heading, color: colors.ink, fontFamily: fonts.bold },
 });

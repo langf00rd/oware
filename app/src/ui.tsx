@@ -1,21 +1,30 @@
 import { useState, type ReactNode } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { colors, fonts } from './theme';
 
-export function Button({ label, onPress, disabled, variant = 'solid' }: {
+export function Button({ label, onPress, disabled, variant = 'solid', icon, detail }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   variant?: 'solid' | 'outline' | 'ghost';
+  /** An icon before the label, given the button's text colour. */
+  icon?: (color: string) => ReactNode;
+  /** A quiet note after the label, e.g. the computer's level. */
+  detail?: string;
 }) {
+  const ink = variant === 'solid' ? colors.bg : colors.ink;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={detail ? `${label}, ${detail}` : label}
       style={({ pressed }) => [styles.button, styles[variant], (pressed || disabled) && styles.dim]}
     >
-      <Text style={[styles.buttonText, variant !== 'solid' && styles.buttonTextInk]}>{label}</Text>
+      {icon?.(ink)}
+      <Text style={[styles.buttonText, { color: ink }]}>{label}</Text>
+      {detail && <Text style={[styles.buttonDetail, { color: ink }]}>{detail}</Text>}
     </Pressable>
   );
 }
@@ -132,13 +141,26 @@ export function Segmented<T extends string>({ value, options, onChange }: {
   );
 }
 
-/** Back arrow + title, for the secondary screens. */
+/** A large chevron that goes back a screen; 44pt to tap. */
+export function BackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      style={({ pressed }) => [styles.backButton, pressed && styles.dim]}
+    >
+      <ChevronLeft size={32} strokeWidth={2.25} color={colors.ink} />
+    </Pressable>
+  );
+}
+
+/** Back chevron + title, for the secondary screens. */
 export function Header({ title, onBack, right }: { title: string; onBack: () => void; right?: ReactNode }) {
   return (
     <View style={styles.header}>
-      <Pressable onPress={onBack} hitSlop={16} accessibilityLabel="Back" style={styles.headerSide}>
-        <Text style={styles.back}>←</Text>
-      </Pressable>
+      <BackButton onPress={onBack} />
       <Text style={styles.headerTitle}>{title}</Text>
       <View style={styles.headerSide}>{right}</View>
     </View>
@@ -156,13 +178,23 @@ export const styles = StyleSheet.create({
   label: { fontSize: 14, color: colors.muted, fontFamily: fonts.semibold },
   error: { color: colors.danger, textAlign: 'center', fontSize: 14, fontFamily: fonts.medium },
 
-  button: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 16, alignItems: 'center' },
+  button: {
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 52,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   solid: { backgroundColor: colors.ink },
   outline: { borderWidth: 1.5, borderColor: colors.ink },
   ghost: {},
   dim: { opacity: 0.4 },
   buttonText: { color: colors.bg, fontSize: 17, fontFamily: fonts.semibold },
   buttonTextInk: { color: colors.ink },
+  buttonDetail: { fontSize: 13, fontFamily: fonts.medium, opacity: 0.6 },
 
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(59, 36, 20, 0.35)' },
   sheet: {
@@ -217,7 +249,7 @@ export const styles = StyleSheet.create({
   segmentTextOn: { color: colors.bg },
 
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 52 },
-  headerSide: { width: 48, alignItems: 'center' },
-  back: { fontSize: 24, color: colors.ink },
+  headerSide: { width: 44, alignItems: 'center' },
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -6 },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 20, color: colors.ink, fontFamily: fonts.bold },
 });

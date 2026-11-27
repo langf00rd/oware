@@ -60,6 +60,7 @@ export function useGame(identity: Identity | null, onAuthFailed: () => void) {
           game: msg.state,
           legal: msg.legal,
           opponent: msg.opponent,
+          presence: msg.presence ?? ['connected', 'connected'],
           players: msg.players,
           spectators: msg.spectators,
           isPublic: msg.isPublic,

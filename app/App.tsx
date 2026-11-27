@@ -14,14 +14,14 @@ import { Onboarding } from './src/screens/Onboarding';
 import { PastGames } from './src/screens/PastGames';
 import { Replay } from './src/screens/Replay';
 import { SecureAccount, SignIn } from './src/screens/Account';
-import { Settings } from './src/screens/Settings';
+import { Profile } from './src/screens/Profile';
 import { useStored } from './src/storage';
 import type { PastGame, Player } from './src/types';
 import { styles as ui } from './src/ui';
 import { useGame } from './src/useGame';
 import { useSoloGame, type Difficulty } from './src/useSoloGame';
 
-type Page = 'home' | 'leaderboard' | 'live' | 'settings' | 'history';
+type Page = 'home' | 'leaderboard' | 'live' | 'profile' | 'history';
 type Me = { token: string; player: Player };
 
 export default function App() {
@@ -29,6 +29,7 @@ export default function App() {
   const [me, setMe, meReady] = useStored<Me | null>('me', null);
   const [difficulty, setDifficulty, settingsReady] = useStored<Difficulty>('difficulty', 'medium');
   const [muted, saveMuted, mutedReady] = useStored('muted', false);
+  const [tilt, saveTilt, tiltReady] = useStored('tilt', false); // the 3D board is opt-in
   const [page, setPage] = useState<Page>('home');
   const [signingIn, setSigningIn] = useState(false); // signed out: onboarding or sign-in
   const [replaying, setReplaying] = useState<PastGame | null>(null);
@@ -54,7 +55,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.token, inGame, page]);
 
-  if (!fontsLoaded || !meReady || !settingsReady || !mutedReady) return null;
+  if (!fontsLoaded || !meReady || !settingsReady || !mutedReady || !tiltReady) return null;
 
   const game = solo.room ? solo : online;
   const { room } = game;
@@ -83,21 +84,25 @@ export default function App() {
   } else if (room?.opponent === 'waiting' && room.seat !== null) {
     screen = <Lobby code={room.code} isPublic={room.isPublic} onCancel={game.leave} />;
   } else if (room) {
-    screen = <Game room={room} onMove={game.move} onRematch={game.rematch} onLeave={game.leave} />;
+    screen = <Game room={room} tilt={tilt} onAway={solo.room ? solo.finishComputerTurn : undefined} onMove={game.move} onRematch={game.rematch} onLeave={game.leave} />;
   } else if (replaying) {
-    screen = <Replay game={replaying} token={me.token} onBack={() => setReplaying(null)} />;
+    screen = <Replay game={replaying} token={me.token} tilt={tilt} onBack={() => setReplaying(null)} />;
   } else if (page === 'history') {
     screen = <PastGames token={me.token} onOpen={setReplaying} onBack={() => setPage('home')} />;
   } else if (page === 'leaderboard') {
     screen = <Leaderboard me={me.player} onBack={() => setPage('home')} />;
   } else if (page === 'live') {
     screen = <LiveGames busy={busy} error={online.error} onJoin={online.join} onWatch={online.watch} onBack={() => setPage('home')} />;
-  } else if (page === 'settings') {
+  } else if (page === 'profile') {
     screen = (
-      <Settings
+      <Profile
+        me={me.player}
         difficulty={difficulty}
         onDifficulty={setDifficulty}
-        email={me.player.email}
+        muted={muted}
+        onMuted={saveMuted}
+        tilt={tilt}
+        onTilt={saveTilt}
         onSignOut={signOut}
         onBack={() => setPage('home')}
       />

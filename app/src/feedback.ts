@@ -1,10 +1,9 @@
-import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { AppState } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { AudioContext, AudioManager, type AudioBuffer } from 'react-native-audio-api';
 
 // Real mancala pieces dropped into a wooden board ("Mancala sounds" by jaybatzner, CC BY 4.0),
 // cut by scripts/cut-sounds.py. Several drops so a long relay never sounds like a loop.
-// Each drop starts with 50 ms of silence: Android swallows the first few tens of milliseconds
-// of a sound it restarts, and a drop's click lives right at its start.
 const DROPS = [
   require('../assets/sounds/drop1.wav'),
   require('../assets/sounds/drop2.wav'),
@@ -19,52 +18,39 @@ const PICKUP = require('../assets/sounds/pickup.wav');
 const CAPTURE = require('../assets/sounds/capture.wav');
 const TURN = require('../assets/sounds/turn.wav'); // a soft two-note chime, made by hand (E5 then B5)
 
-const LOAD_TIMEOUT_MS = 3000;
-const WARM_UP_MS = 300;
-
-type Bank = { drops: AudioPlayer[]; pickup: AudioPlayer; capture: AudioPlayer; turn: AudioPlayer };
+// Every sound is decoded once into memory and mixed into one audio output that stays open, the way
+// games play sound effects. (A media player per sound made Android restart its output for every
+// click, which cut the short drop sounds off entirely.)
+type Bank = { drops: AudioBuffer[]; pickup: AudioBuffer; capture: AudioBuffer; turn: AudioBuffer };
+let context: AudioContext | null = null;
 let bank: Bank | null = null;
 let ready: Promise<void> | null = null;
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/**
- * Loads every sound once for the life of the app and plays each one silently, so the
- * very first real drop sounds the instant the seed lands instead of arriving late.
- * Safe to call repeatedly; everyone awaits the same promise.
- */
+/** Loads every sound once for the life of the app. Safe to call repeatedly; everyone awaits the same promise. */
 export function preloadFeedback(): Promise<void> {
   if (ready) return ready;
-  const drops = DROPS.map((source) => createAudioPlayer(source));
-  bank = { drops, pickup: createAudioPlayer(PICKUP), capture: createAudioPlayer(CAPTURE), turn: createAudioPlayer(TURN) };
-  const all = [...drops, bank.pickup, bank.capture, bank.turn];
-
-  // Rewind each sound the moment it finishes, so the next play() starts with no seek.
-  // Pause first: on Android a finished player is still set to play, so rewinding alone replays it forever.
-  for (const player of all) {
-    player.addListener('playbackStatusUpdate', (status) => {
-      if (!status.didJustFinish) return;
-      player.pause();
-      player.seekTo(0).catch(() => {});
-    });
-  }
-
   ready = (async () => {
-    const deadline = Date.now() + LOAD_TIMEOUT_MS;
-    while (all.some((p) => !p.isLoaded) && Date.now() < deadline) await wait(50);
-    for (const p of all) {
-      p.volume = 0;
-      p.play();
-    }
-    await wait(WARM_UP_MS);
-    await Promise.all(
-      all.map(async (p) => {
-        p.pause();
-        await p.seekTo(0).catch(() => {});
-        p.volume = 1;
-      }),
-    );
-  })();
+    // iOS: game sounds mix with the player's music and respect the silent switch.
+    AudioManager.setSystemOptions({ ios: { category: 'ambient' } });
+    const ctx = new AudioContext();
+    const decode = (source: number) => ctx.decodeAudioData(source);
+    const [drops, pickup, capture, turn] = await Promise.all([
+      Promise.all(DROPS.map(decode)),
+      decode(PICKUP),
+      decode(CAPTURE),
+      decode(TURN),
+    ]);
+    context = ctx;
+    bank = { drops, pickup, capture, turn };
+    // The output opens now, so the first click isn't late, and stays open while the app is in use;
+    // it rests in the background.
+    if (AppState.currentState === 'active') ctx.resume().catch(() => {});
+    AppState.addEventListener('change', (state) => {
+      (state === 'active' ? ctx.resume() : ctx.suspend()).catch(() => {});
+    });
+  })().catch((err) => {
+    console.warn('Sounds failed to load; the game plays on silently.', err); // e.g. audio unavailable
+  });
   return ready;
 }
 
@@ -75,10 +61,14 @@ export function setMuted(value: boolean) {
   muted = value;
 }
 
-function play(player: AudioPlayer | undefined) {
-  if (muted) return;
+function play(buffer: AudioBuffer | undefined) {
+  if (muted || !context || !buffer) return;
   try {
-    player?.play();
+    if (context.state === 'suspended') context.resume().catch(() => {});
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start();
   } catch {
     // A sound failing must never stop the game.
   }
@@ -108,6 +98,8 @@ export const feedback = {
   /** The other side has finished: your move. Sound only, so it never nags through the phone's motor. */
   yourTurn: () => play(bank?.turn),
   tap: () => buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+  /** Something in the room needs your attention (a player dropped out or left). */
+  alert: () => buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
   won: () => buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
   lost: () => buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
 };

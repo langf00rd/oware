@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Easing, StyleSheet, Text, View } from 'react-native';
+import { clearReminders, remind } from '../reminders';
+import { useKeepAwake } from 'expo-keep-awake';
 import { Avatar } from '../Avatar';
 import { Board } from '../Board';
 import { feedback } from '../feedback';
 import { colors, fonts } from '../theme';
 import type { Opponent, PlayerCard, Room, Seat } from '../types';
 import { Button, styles as ui } from '../ui';
+import { GameMenu, MenuButton, PresenceBanner, usePresenceNotice } from './GameMenu';
 
-export function Game({ room, onMove, onRematch, onLeave }: {
+export function Game({ room, tilt, onMove, onRematch, onLeave, onAway }: {
   room: Room;
+  tilt: boolean;
+  /** Computer games: finish the computer's turn now (you're leaving the app) and return the game. */
+  onAway?: () => Room['game'] | null;
   onMove: (pit: number) => void;
   onRematch: () => void;
   onLeave: () => void;
 }) {
+  useKeepAwake(); // the screen stays on for the whole game, watching included
   const { game, seat, opponent, players } = room;
   const watching = seat === null;
   const view: Seat = seat ?? 0; // spectators see the board from the first player's side
@@ -24,27 +31,21 @@ export function Game({ room, onMove, onRematch, onLeave }: {
   // Follow what's on screen, not the server: while a move is being sown, it's still the mover's turn.
   const [mover, setMover] = useState<Seat | null>(null);
   const [leaving, setLeaving] = useState(false); // board folds shut, then we go home
+  const [menuOpen, setMenuOpen] = useState(false);
+  const notice = usePresenceNotice(room);
   const settled = mover === null;
   const turn = mover ?? game.turn;
   const live = !leaving && (!game.result || !settled);
   const match = useMatchNumber(game);
   useTurnChime(mover, !watching && live && game.turn === view, view);
+  useAwayReminder(onAway, !leaving && settled && !game.result && turn === view);
 
   const leave = () => setLeaving(true);
-  const confirmLeave = () => {
-    if (game.result || watching) return leave();
-    Alert.alert('Leave this game?', room.vsBot ? undefined : 'Leaving a live game counts as a loss.', [
-      { text: 'Stay', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: leave },
-    ]);
-  };
 
   return (
     <View style={styles.game}>
       <View style={styles.labelRow}>
-        <Pressable onPress={confirmLeave} hitSlop={16} accessibilityLabel="Leave game" style={styles.close}>
-          <Text style={styles.closeText}>✕</Text>
-        </Pressable>
+        <MenuButton onPress={() => setMenuOpen(true)} />
         <TurnLabel
           player={room.vsBot ? null : top}
           name={topName}
@@ -57,7 +58,7 @@ export function Game({ room, onMove, onRematch, onLeave }: {
 
       {/* A new key per match remounts the board, so it starts closed and opens again on every rematch. */}
       <Board key={match} game={game} seat={view} legal={watching ? [] : room.legal} onMove={onMove}
-        onMoverChange={setMover} closing={leaving} onClosed={onLeave} />
+        onMoverChange={setMover} closing={leaving} onClosed={onLeave} tilt={tilt} />
 
       <View style={styles.labelRow}>
         <TurnLabel
@@ -68,9 +69,34 @@ export function Game({ room, onMove, onRematch, onLeave }: {
         />
       </View>
 
+      {notice && !leaving && <PresenceBanner notice={notice} />}
       {game.result && settled && !leaving && <ResultCard room={room} onRematch={onRematch} onLeave={leave} />}
+      <GameMenu visible={menuOpen} room={room} onClose={() => setMenuOpen(false)} onLeave={leave} />
     </View>
   );
+}
+
+/**
+ * Against the computer: if you switch apps or lock the phone before you've seen your move come
+ * round, the computer finishes its turn and the phone tells you it's your move. Leaving while
+ * it's plainly your move already sends nothing.
+ */
+function useAwayReminder(onAway: (() => Room['game'] | null) | undefined, seenYourMove: boolean) {
+  const latest = useRef({ onAway, seenYourMove });
+  latest.current = { onAway, seenYourMove };
+
+  const enabled = Boolean(onAway);
+  useEffect(() => {
+    if (!enabled) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') return clearReminders();
+      if (state !== 'background' || !latest.current.onAway || latest.current.seenYourMove) return;
+      const game = latest.current.onAway();
+      if (!game) return;
+      remind(game.result ? 'The game is over. Come back and see how it ended.' : 'The computer has played. Your move.');
+    });
+    return () => sub.remove();
+  }, [enabled]);
 }
 
 /**
@@ -159,7 +185,8 @@ function ResultCard({ room, onRematch, onLeave }: { room: Room; onRematch: () =>
       : reason === 'forfeit'
         ? `${players[winner === 0 ? 1 : 0]?.name ?? 'A player'} left the game`
         : null;
-  const myRating = !watching && ratings && players[view] ? `Rating ${players[view].rating} (${signed(ratings[view])})` : null;
+  const change = !watching && ratings && players[view] ? ratings[view] : null;
+  const tone = watching || winner === null ? null : winner === seat ? styles.good : styles.bad;
 
   const pop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -174,12 +201,17 @@ function ResultCard({ room, onRematch, onLeave }: { room: Room; onRematch: () =>
   return (
     <View style={styles.overlay}>
       <Animated.View style={[styles.card, { opacity: pop, transform: [{ scale }] }]}>
-        <Text style={styles.headline}>{headline}</Text>
+        <Text style={[styles.headline, tone]}>{headline}</Text>
         <Text style={styles.finalScore}>
           {game.stores[view]} – {game.stores[1 - view]}
         </Text>
         {why && <Text style={ui.caption}>{why}</Text>}
-        {myRating && <Text style={styles.rating}>{myRating}</Text>}
+        {change !== null && (
+          <Text style={styles.rating}>
+            Rating {players[view]!.rating}{' '}
+            <Text style={change > 0 ? styles.good : change < 0 ? styles.bad : null}>({signed(change)})</Text>
+          </Text>
+        )}
         <View style={[ui.stack, styles.cardButtons]}>
           {!watching && opponent === 'connected' && reason !== 'forfeit' && <Button label="Play again" onPress={onRematch} />}
           <Button label="Home" variant="ghost" onPress={onLeave} />
@@ -194,8 +226,6 @@ const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 const styles = StyleSheet.create({
   game: { flex: 1, paddingHorizontal: 12, paddingBottom: 4 },
   labelRow: { height: 52, alignItems: 'center', justifyContent: 'center' },
-  close: { position: 'absolute', left: 4, padding: 8 },
-  closeText: { fontSize: 20, color: colors.muted },
   watchers: { position: 'absolute', right: 8, fontSize: 13, color: colors.muted, fontFamily: fonts.medium },
   label: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 17, color: colors.muted, fontFamily: fonts.medium },
@@ -226,6 +256,8 @@ const styles = StyleSheet.create({
     elevation: 16,
   },
   headline: { fontSize: 40, color: colors.ink, fontFamily: fonts.bold, textAlign: 'center' },
+  good: { color: colors.success },
+  bad: { color: colors.danger },
   finalScore: { fontSize: 22, color: colors.muted, fontFamily: fonts.semibold, marginBottom: 4 },
   rating: { fontSize: 16, color: colors.ink, fontFamily: fonts.semibold, marginTop: 6 },
   cardButtons: { marginTop: 16, width: 200 },

@@ -5,7 +5,7 @@ import { Avatar, newSeeds } from '../Avatar';
 import { REGIONS, REGION_NAMES } from '../places';
 import { colors, fonts } from '../theme';
 import type { Credentials, Gender, Player } from '../types';
-import { Button, Segmented, Select, styles as ui } from '../ui';
+import { BackButton, Button, Segmented, Select, styles as ui } from '../ui';
 import { CredentialFields, credentialsOk } from './Account';
 
 const CHOICES = 8;
@@ -142,9 +142,7 @@ function Page({ step, title, onBack, children }: { step: Step; title: string; on
     <KeyboardAvoidingView style={ui.screen} behavior="padding">
       <View style={styles.top}>
         {onBack ? (
-          <Pressable onPress={onBack} hitSlop={16} accessibilityLabel="Back">
-            <Text style={styles.back}>←</Text>
-          </Pressable>
+          <BackButton onPress={onBack} />
         ) : (
           <View style={styles.backSpace} />
         )}
@@ -165,8 +163,8 @@ function Page({ step, title, onBack, children }: { step: Step; title: string; on
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, height: 48 },
-  back: { fontSize: 24, color: colors.ink, width: 32 },
-  backSpace: { width: 32 },
+
+  backSpace: { width: 44 },
   dots: { flexDirection: 'row', gap: 8 },
   dot: { width: 28, height: 6, borderRadius: 3, backgroundColor: 'rgba(59, 36, 20, 0.15)' },
   dotOn: { backgroundColor: colors.accent },

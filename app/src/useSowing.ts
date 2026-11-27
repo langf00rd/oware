@@ -24,6 +24,8 @@ export function useSowing(
   storeAt: (player: Seat) => Point,
   /** False until the board is open; moves wait, and the opponent's first move gets its pause after opening. */
   ready: boolean,
+  /** The board is closing: stop the move in progress, drop any waiting, and play nothing more. */
+  stopped: boolean,
 ) {
   const [frame, setFrame] = useState<Frame>({ pits: game.pits, stores: game.stores });
   const [handCount, setHandCount] = useState(0);
@@ -44,18 +46,25 @@ export function useSowing(
     if (ready) lastLanded.current = Date.now(); // count the opening as the last thing that "landed"
   }, [ready]);
 
-  useEffect(
-    () => () => {
-      generation.current++;
-      running.current = false;
-      queue.current = [];
-      setHandCount(0);
-      setFlyerCount(0);
-    },
-    [],
-  );
+  /** Ends any replay on the spot: no more seeds move and no more sounds play. */
+  function halt() {
+    generation.current++;
+    running.current = false;
+    queue.current = [];
+    hand.stopAnimation();
+    flyer.stopAnimation();
+    setHandCount(0);
+    setFlyerCount(0);
+    setMover(null);
+  }
+
+  useEffect(() => () => halt(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (stopped) halt();
+  }, [stopped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (stopped) return;
     queue.current.push(game);
     if (!running.current) run();
     // run() only reads refs, so it's safe to call from here.
@@ -119,6 +128,7 @@ export function useSowing(
 
         case 'drop':
           await glide(hand, pitAt(s.pit), STEP_MS * 0.6);
+          if (!current()) return;
           pits[s.pit]++;
           setHandCount(--held);
           show();
@@ -128,6 +138,7 @@ export function useSowing(
 
         case 'pickup': // last seed landed on seeds: scoop them up and carry on
           await wait(STEP_MS * 0.5);
+          if (!current()) return;
           sfx.pickup();
           held += s.n;
           pits[s.pit] = 0;
@@ -143,6 +154,7 @@ export function useSowing(
           setFlyerCount(s.n);
           show();
           await glide(flyer, storeAt(s.by), 420);
+          if (!current()) return;
           stores[s.by] += s.n;
           setFlyerCount(0);
           show();
@@ -160,7 +172,7 @@ export function useSowing(
           break;
       }
     }
-    setHandCount(0);
+    if (current()) setHandCount(0);
   }
 
   return { pits: frame.pits, stores: frame.stores, hand, handCount, flyer, flyerCount, mover };

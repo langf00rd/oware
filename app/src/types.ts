@@ -35,6 +35,7 @@ export type Room = {
   game: GameState;
   legal: number[];
   opponent: Opponent;
+  presence: [Opponent, Opponent]; // each seat's connection, as everyone in the room sees it
   players: [PlayerCard | null, PlayerCard | null];
   spectators: number;
   isPublic: boolean;
@@ -75,6 +76,7 @@ export type ServerMsg =
       state: GameState;
       legal: number[];
       opponent: Opponent;
+      presence?: [Opponent, Opponent]; // missing from servers older than this app
       players: [PlayerCard | null, PlayerCard | null];
       spectators: number;
       isPublic: boolean;

@@ -12,7 +12,7 @@ import { TurnLabel } from './Game';
 const BETWEEN_MOVES_MS = 500; // a beat after the seeds settle before the next move plays
 
 /** Watch one of your finished friend games again, move by move. */
-export function Replay({ game, token, onBack }: { game: PastGame; token: string; onBack: () => void }) {
+export function Replay({ game, token, tilt, onBack }: { game: PastGame; token: string; tilt: boolean; onBack: () => void }) {
   const [states, setStates] = useState<GameState[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +34,7 @@ export function Replay({ game, token, onBack }: { game: PastGame; token: string;
       </View>
     );
   }
-  return <Player game={game} states={states} onBack={onBack} />;
+  return <Player game={game} states={states} tilt={tilt} onBack={onBack} />;
 }
 
 /** Every board from the opening to the last move. Houses 0-5 are the first seat's, so the first move says who started. */
@@ -44,7 +44,7 @@ function rebuild(moves: number[]): GameState[] {
   return states;
 }
 
-function Player({ game, states, onBack }: { game: PastGame; states: GameState[]; onBack: () => void }) {
+function Player({ game, states, tilt, onBack }: { game: PastGame; states: GameState[]; tilt: boolean; onBack: () => void }) {
   const last = states.length - 1;
   const { seat, players } = game;
   const [index, setIndex] = useState(0); // moves shown so far
@@ -94,7 +94,7 @@ function Player({ game, states, onBack }: { game: PastGame; states: GameState[];
         <TurnLabel player={them} name={them.name} turnText={`${them.name}'s move`} active={!done && turn !== seat} />
       </View>
 
-      <Board game={state} seat={seat} legal={[]} onMove={() => {}} onMoverChange={onMoverChange} closing={leaving} onClosed={onBack} />
+      <Board game={state} seat={seat} legal={[]} onMove={() => {}} onMoverChange={onMoverChange} closing={leaving} onClosed={onBack} tilt={tilt} />
 
       <View style={styles.labelRow}>
         <TurnLabel player={players[seat]} name="You" turnText="Your move" active={!done && turn === seat} />

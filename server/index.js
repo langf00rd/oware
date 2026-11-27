@@ -55,6 +55,7 @@ function view(room, code, seat) {
     state: room.state,
     legal: seat !== null && ready && room.state.turn === seat ? legalMoves(room.state) : [],
     opponent: seat === null ? 'connected' : opponentStatus(room.seats[1 - seat]),
+    presence: room.seats.map(opponentStatus), // each player's connection, so everyone (spectators too) can be told
     players: room.seats.map((s) => card(s.player)),
     spectators: room.spectators.size,
     isPublic: room.isPublic,
@@ -255,7 +256,14 @@ const handlers = {
     const key = String(code ?? '').trim().toUpperCase();
     const room = rooms.get(key);
     if (!room) return fail(ws, 'No game with that code.');
-    if (room.seats[0].player?.id === ws.player.id) return fail(ws, "That's your own game.");
+    // The code is also a re-invite: a player who dropped out (lost signal, closed the app) gets
+    // their own seat back. Nobody else can take it.
+    const mine = room.seats.findIndex((s) => s.token && s.player?.id === ws.player.id);
+    if (mine >= 0) {
+      if (room.seats[mine].left) return fail(ws, 'You left that game, so it has ended.');
+      if (!room.seats[1].token) return fail(ws, "That's your own game. Share the code with a friend.");
+      return attach(ws, key, mine);
+    }
     if (room.seats[1].token) return fail(ws, 'That game is already full. You can watch it instead.');
     room.seats[1] = { token: makeToken(), ws: null, player: ws.player };
     room.startedAt = new Date();

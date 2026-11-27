@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Eye, UserPlus } from 'lucide-react-native';
 import { request } from '../api';
 import { Avatar } from '../Avatar';
-import { colors, fonts } from '../theme';
+import { colors, fonts, size, space } from '../theme';
 import type { LiveGame, PlayerCard } from '../types';
-import { Button, Header, styles as ui } from '../ui';
+import { Header, styles as ui } from '../ui';
 
 const REFRESH_MS = 5000;
 
@@ -49,60 +50,97 @@ export function LiveGames({ busy, error, onJoin, onWatch, onBack }: {
           keyExtractor={(g) => g.code}
           contentContainerStyle={styles.list}
           ListEmptyComponent={<Text style={[ui.caption, styles.message]}>No public games right now. Start one from Play a friend.</Text>}
-          renderItem={({ item }) => (
-            <View style={styles.row}>
-              <View style={styles.players}>
-                <Side player={item.players[0]} score={item.stores[0]} />
-                <Text style={styles.vs}>vs</Text>
-                <Side player={item.players[1]} score={item.stores[1]} />
-              </View>
-              <View style={styles.action}>
-                {item.status === 'waiting' ? (
-                  <Button label="Join" onPress={() => onJoin(item.code)} disabled={busy} />
-                ) : (
-                  <Button label="Watch" variant="outline" onPress={() => onWatch(item.code)} disabled={busy} />
-                )}
-                {item.spectators > 0 && <Text style={styles.sub}>{item.spectators} watching</Text>}
-              </View>
-            </View>
-          )}
+          renderItem={({ item }) => <GameCard game={item} busy={busy} onJoin={onJoin} onWatch={onWatch} />}
         />
       )}
     </View>
   );
 }
 
-function Side({ player, score }: { player: PlayerCard | null; score: number }) {
-  if (!player) return <Text style={styles.open}>Open seat</Text>;
+/** A compact scoreboard: both players and their scores, with the one thing you can do beside them. */
+function GameCard({ game, busy, onJoin, onWatch }: {
+  game: LiveGame;
+  busy: boolean;
+  onJoin: (code: string) => void;
+  onWatch: (code: string) => void;
+}) {
+  const waiting = game.status === 'waiting';
+  const leading = game.stores[0] === game.stores[1] ? null : game.stores[0] > game.stores[1] ? 0 : 1;
   return (
-    <View style={styles.side}>
-      <Avatar seed={player.avatar} gender={player.gender} size={36} />
-      <View style={styles.sideText}>
-        <Text style={styles.name} numberOfLines={1}>{player.name}</Text>
-        <Text style={styles.sub} numberOfLines={1}>{player.region} · {score}</Text>
+    <View style={styles.card}>
+      <View style={styles.players}>
+        <PlayerRow player={game.players[0]} score={waiting ? null : game.stores[0]} leading={leading === 0} />
+        <PlayerRow player={game.players[1]} score={waiting ? null : game.stores[1]} leading={leading === 1} />
+      </View>
+      <View style={styles.side}>
+        <Pressable
+          onPress={() => (waiting ? onJoin : onWatch)(game.code)}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={waiting ? `Join ${game.players[0]?.name ?? 'this'} game` : 'Watch this game'}
+          style={({ pressed }) => [styles.action, waiting ? styles.actionSolid : styles.actionOutline, (pressed || busy) && ui.dim]}
+        >
+          {waiting ? <UserPlus size={16} color={colors.bg} /> : <Eye size={16} color={colors.ink} />}
+          <Text style={[styles.actionText, waiting && styles.actionTextSolid]}>{waiting ? 'Join' : 'Watch'}</Text>
+        </Pressable>
+        {game.spectators > 0 && <Text style={styles.meta}>{game.spectators} watching</Text>}
       </View>
     </View>
   );
 }
 
+function PlayerRow({ player, score, leading }: { player: PlayerCard | null; score: number | null; leading: boolean }) {
+  if (!player) {
+    return (
+      <View style={styles.player}>
+        <View style={styles.emptySeat} />
+        <Text style={[styles.name, styles.muted]}>Open seat</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.player}>
+      <Avatar seed={player.avatar} gender={player.gender} size={32} />
+      <View style={styles.who}>
+        <Text style={styles.name} numberOfLines={1}>{player.name}</Text>
+        <Text style={styles.meta} numberOfLines={1}>{player.city}</Text>
+      </View>
+      {score !== null && <Text style={[styles.score, !leading && styles.muted]}>{score}</Text>}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
-  message: { marginTop: 40, paddingHorizontal: 32 },
-  row: {
+  list: { paddingHorizontal: space.xl, paddingTop: space.s, paddingBottom: space.xxl, gap: space.s },
+  message: { marginTop: space.xxxl, paddingHorizontal: space.xxl },
+  card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: 'rgba(59, 36, 20, 0.15)',
+    gap: space.l,
+    backgroundColor: colors.tint,
+    borderRadius: 16,
+    paddingVertical: space.m,
+    paddingHorizontal: space.l,
   },
-  players: { flex: 1, gap: 4 },
-  side: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sideText: { flex: 1 },
-  vs: { fontSize: 12, color: colors.muted, fontFamily: fonts.semibold, marginLeft: 12 },
-  open: { fontSize: 15, color: colors.muted, fontFamily: fonts.medium, fontStyle: 'italic', paddingVertical: 8 },
-  name: { fontSize: 16, color: colors.ink, fontFamily: fonts.semibold },
-  sub: { fontSize: 12, color: colors.muted, fontFamily: fonts.medium, textAlign: 'center' },
-  action: { width: 110, gap: 4 },
+  players: { flex: 1, gap: space.s },
+  player: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  who: { flex: 1 },
+  name: { fontSize: size.body, color: colors.ink, fontFamily: fonts.semibold, lineHeight: 20 },
+  meta: { fontSize: size.meta, color: colors.muted, fontFamily: fonts.medium, lineHeight: 16 },
+  muted: { color: colors.muted },
+  score: { fontSize: size.heading, color: colors.ink, fontFamily: fonts.bold, fontVariant: ['tabular-nums'], minWidth: 24, textAlign: 'right' },
+  emptySeat: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.muted },
+  side: { alignItems: 'center', gap: space.xs },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    height: 36,
+    paddingHorizontal: space.m,
+    borderRadius: 18,
+  },
+  actionSolid: { backgroundColor: colors.ink },
+  actionOutline: { borderWidth: 1.5, borderColor: colors.ink },
+  actionText: { fontSize: size.body, color: colors.ink, fontFamily: fonts.semibold },
+  actionTextSolid: { color: colors.bg },
 });
