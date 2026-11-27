@@ -8,7 +8,7 @@ import { feedback, preloadFeedback } from './feedback';
 type Frame = { pits: number[]; stores: number[] };
 
 const OPPONENT_PAUSE_MS = 1000; // a beat after your seeds land before the other side moves
-const stepMs = (drops: number) => Math.max(110, Math.min(300, 320 - drops * 5)); // long relays go quicker
+const STEP_MS = 300; // one seed, every move and every player: long relays take longer, they don't speed up
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -102,7 +102,6 @@ export function useSowing(
         ),
       );
 
-    const step = stepMs(steps.filter((s) => s.t === 'drop').length);
     let held = 0;
     let drops = 0;
 
@@ -115,26 +114,26 @@ export function useSowing(
           held = s.n;
           setHandCount(held);
           show();
-          await wait(step * 0.6);
+          await wait(STEP_MS * 0.6);
           break;
 
         case 'drop':
-          await glide(hand, pitAt(s.pit), step * 0.6);
+          await glide(hand, pitAt(s.pit), STEP_MS * 0.6);
           pits[s.pit]++;
           setHandCount(--held);
           show();
           sfx.drop(drops++);
-          await wait(step * 0.4);
+          await wait(STEP_MS * 0.4);
           break;
 
         case 'pickup': // last seed landed on seeds: scoop them up and carry on
-          await wait(step * 0.5);
+          await wait(STEP_MS * 0.5);
           sfx.pickup();
           held += s.n;
           pits[s.pit] = 0;
           setHandCount(held);
           show();
-          await wait(step * 0.5);
+          await wait(STEP_MS * 0.5);
           break;
 
         case 'capture': // a 4: lift it out and carry it to the winner's store
